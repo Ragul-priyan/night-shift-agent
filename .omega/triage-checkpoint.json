@@ -1,0 +1,27 @@
+{
+  "updatedAt": "2026-12-17T20:05:32.506Z",
+  "state": {
+    "step": "completed",
+    "triagedIssues": [
+      {
+        "id": 101,
+        "title": "App crashes with TypeError when parsing null config",
+        "label": "bug",
+        "reasoning": "Mentions crash or error"
+      },
+      {
+        "id": 102,
+        "title": "Add support for custom SQLite backends in memory store",
+        "label": "feature",
+        "reasoning": "Requests new capability or support"
+      },
+      {
+        "id": 103,
+        "title": "How do I configure workflow step retry limits?",
+        "label": "bug",
+        "reasoning": "Mentions crash or error"
+      }
+    ],
+    "reportPath": "runs\\morning-report-2026-12-17.md"
+  }
+}

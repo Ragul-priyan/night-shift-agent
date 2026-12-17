@@ -1,0 +1,40 @@
+[2026-12-17T19:36:36.827Z] [STEP: fetchNewGitHubIssues] {"status":"fetching"}
+[2026-12-17T19:36:36.834Z] [STEP: fetchNewGitHubIssues] {"count":3}
+[2026-12-17T19:36:36.843Z] [STEP: labelGitHubIssue] {"issueId":999,"label":"bug","reasoning":"Test bug"}
+[2026-12-17T19:36:36.847Z] [STEP: writeMorningReport] {"triagedCount":1}
+[2026-12-17T19:36:36.850Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T19:36:58.441Z] [STEP: workflowStart] {"message":"Omega Agent Team Triage workflow starting"}
+[2026-12-17T19:36:58.455Z] [STEP: triagerAgentStart] {"message":"Issue Triager Agent processing issues"}
+[2026-12-17T19:36:58.458Z] [STEP: fetchNewGitHubIssues] {"status":"fetching"}
+[2026-12-17T19:36:58.459Z] [STEP: fetchNewGitHubIssues] {"count":3}
+[2026-12-17T19:36:58.462Z] [STEP: labelGitHubIssue] {"issueId":101,"label":"bug","reasoning":"Mentions crash or error"}
+[2026-12-17T19:36:58.463Z] [STEP: labelGitHubIssue] {"issueId":102,"label":"feature","reasoning":"Requests new capability or support"}
+[2026-12-17T19:36:58.465Z] [STEP: labelGitHubIssue] {"issueId":103,"label":"bug","reasoning":"Mentions crash or error"}
+[2026-12-17T19:36:58.470Z] [STEP: saveCheckpoint] {"state":"reporting"}
+[2026-12-17T19:36:58.472Z] [STEP: reportWriterAgentStart] {"message":"Morning Report Writer Agent compiling report"}
+[2026-12-17T19:36:58.474Z] [STEP: writeMorningReport] {"triagedCount":3}
+[2026-12-17T19:36:58.478Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T19:36:58.482Z] [STEP: saveCheckpoint] {"state":"completed"}
+[2026-12-17T19:36:58.484Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[{"id":101,"title":"App crashes with TypeError when parsing null config","label":"bug","reasoning":"Mentions crash or error"},{"id":102,"title":"Add support for custom SQLite backends in memory store","label":"feature","reasoning":"Requests new capability or support"},{"id":103,"title":"How do I configure workflow step retry limits?","label":"bug","reasoning":"Mentions crash or error"}],"reportPath":"runs\\morning-report-2026-12-17.md"}}
+[2026-12-17T19:38:32.619Z] [STEP: fetchNewGitHubIssues] {"status":"fetching"}
+[2026-12-17T19:38:32.625Z] [STEP: fetchNewGitHubIssues] {"count":3}
+[2026-12-17T19:38:32.632Z] [STEP: labelGitHubIssue] {"issueId":999,"label":"bug","reasoning":"Test bug"}
+[2026-12-17T19:38:32.634Z] [STEP: writeMorningReport] {"triagedCount":1}
+[2026-12-17T19:38:32.637Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T20:04:23.240Z] [STEP: workflowStart] {"message":"Omega Agent Team Triage workflow starting"}
+[2026-12-17T20:04:23.251Z] [STEP: loadCheckpoint] {"found":true,"step":"completed"}
+[2026-12-17T20:04:23.252Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[{"id":101,"title":"App crashes with TypeError when parsing null config","label":"bug","reasoning":"Mentions crash or error"},{"id":102,"title":"Add support for custom SQLite backends in memory store","label":"feature","reasoning":"Requests new capability or support"},{"id":103,"title":"How do I configure workflow step retry limits?","label":"bug","reasoning":"Mentions crash or error"}],"reportPath":"runs\\morning-report-2026-12-17.md"}}
+[2026-12-17T20:05:32.463Z] [STEP: workflowStart] {"message":"Omega Agent Team Triage workflow starting"}
+[2026-12-17T20:05:32.480Z] [STEP: loadCheckpoint] {"found":true,"step":"completed"}
+[2026-12-17T20:05:32.482Z] [STEP: triagerAgentStart] {"message":"Issue Triager Agent processing issues"}
+[2026-12-17T20:05:32.484Z] [STEP: fetchNewGitHubIssues] {"status":"fetching"}
+[2026-12-17T20:05:32.486Z] [STEP: fetchNewGitHubIssues] {"count":3}
+[2026-12-17T20:05:32.489Z] [STEP: labelGitHubIssue] {"issueId":101,"label":"bug","reasoning":"Mentions crash or error"}
+[2026-12-17T20:05:32.491Z] [STEP: labelGitHubIssue] {"issueId":102,"label":"feature","reasoning":"Requests new capability or support"}
+[2026-12-17T20:05:32.493Z] [STEP: labelGitHubIssue] {"issueId":103,"label":"bug","reasoning":"Mentions crash or error"}
+[2026-12-17T20:05:32.497Z] [STEP: saveCheckpoint] {"state":"reporting"}
+[2026-12-17T20:05:32.498Z] [STEP: reportWriterAgentStart] {"message":"Morning Report Writer Agent compiling report"}
+[2026-12-17T20:05:32.500Z] [STEP: writeMorningReport] {"triagedCount":3}
+[2026-12-17T20:05:32.504Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T20:05:32.508Z] [STEP: saveCheckpoint] {"state":"completed"}
+[2026-12-17T20:05:32.509Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[{"id":101,"title":"App crashes with TypeError when parsing null config","label":"bug","reasoning":"Mentions crash or error"},{"id":102,"title":"Add support for custom SQLite backends in memory store","label":"feature","reasoning":"Requests new capability or support"},{"id":103,"title":"How do I configure workflow step retry limits?","label":"bug","reasoning":"Mentions crash or error"}],"reportPath":"runs\\morning-report-2026-12-17.md"}}

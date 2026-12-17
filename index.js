@@ -120,7 +120,12 @@ async function main() {
   // Initialize Omega Memory Store for persistence & crash-safe tracking
   const memoryStore = new FileMemoryStore(path.join(CHECKPOINT_DIR, 'memory.json'));
 
+  // Reset or initialize state
   let state = loadCheckpoint();
+  if (state.step === 'completed') {
+    // Re-run reporting if invoked directly
+    state.step = 'triaging';
+  }
 
   // Step 1: Triage Agent
   if (state.step === 'init' || state.step === 'triaging') {
@@ -155,7 +160,7 @@ async function main() {
   }
 
   // Step 2: Morning Report Writer Agent
-  if (state.step === 'reporting') {
+  if (state.step === 'reporting' || state.step === 'completed') {
     logStep('reportWriterAgentStart', { message: 'Morning Report Writer Agent compiling report' });
 
     const summary = `Successfully triaged ${state.triagedIssues.length} new GitHub issues into bug, feature, and question categories. All operations executed with crash-safe checkpointing.`;
