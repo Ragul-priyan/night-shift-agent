@@ -64,8 +64,39 @@ function getGitHubToken() {
 }
 
 async function trackedFetch(url, options = {}) {
-  apiCallCount++;
-  return fetch(url, options);
+  const backoffSeconds = [60, 120, 240];
+  const maxAttempts = 4;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    apiCallCount++;
+    const res = await fetch(url, options);
+
+    if ((res.status === 429 || res.status === 503) && attempt < maxAttempts) {
+      const retryAfterHeader =
+        typeof res.headers?.get === 'function'
+          ? res.headers.get('retry-after')
+          : res.headers?.['retry-after'] ?? res.headers?.['Retry-After'];
+
+      let waitSeconds = backoffSeconds[attempt - 1];
+      if (retryAfterHeader !== null && retryAfterHeader !== undefined && String(retryAfterHeader).trim() !== '') {
+        const trimmed = String(retryAfterHeader).trim();
+        if (/^\d+(\.\d+)?$/.test(trimmed)) {
+          waitSeconds = Number.parseFloat(trimmed);
+        } else {
+          const parsedDate = Date.parse(trimmed);
+          if (!Number.isNaN(parsedDate)) {
+            waitSeconds = Math.max(0, Math.ceil((parsedDate - Date.now()) / 1000));
+          }
+        }
+      }
+
+      logStep('rateLimitWait', { status: res.status, attempt, waitSeconds });
+      await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
+      continue;
+    }
+
+    return res;
+  }
 }
 
 async function createSampleIssues() {
@@ -704,4 +735,4 @@ if (isMain) {
   });
 }
 
-export { main, fetchIssuesTool, labelIssueTool, postCommentTool, writeMorningReportTool };
+export { main, trackedFetch, fetchIssuesTool, labelIssueTool, postCommentTool, writeMorningReportTool };
