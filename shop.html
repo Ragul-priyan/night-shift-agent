@@ -117,8 +117,8 @@
       const billsList = document.getElementById('billsList');
 
       function calculateTotal() {
-        const qty = parseFloat(quantityInput.value) || 0;
-        const price = parseFloat(priceInput.value) || 0;
+        const qty = Number.parseFloat(quantityInput.value) || 0;
+        const price = Number.parseFloat(priceInput.value) || 0;
         totalInput.value = (qty * price).toFixed(2);
       }
 
@@ -175,8 +175,8 @@
       form.addEventListener('submit', function (event) {
         event.preventDefault();
         const itemName = itemNameInput.value.trim();
-        const quantity = parseFloat(quantityInput.value);
-        const price = parseFloat(priceInput.value);
+        const quantity = Number.parseFloat(quantityInput.value);
+        const price = Number.parseFloat(priceInput.value);
 
         if (!itemName || !(quantity > 0) || !(price >= 0)) {
           return;

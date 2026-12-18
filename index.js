@@ -153,7 +153,7 @@ function detectDuplicate(issue, previousIssues) {
 
   const refMatch = text.match(/(?:same as|duplicate of)\s*#?(\d+)/i);
   if (refMatch) {
-    const refId = parseInt(refMatch[1], 10);
+    const refId = Number.parseInt(refMatch[1], 10);
     const target = previousIssues.find(p => p.id === refId);
     if (target) return target.id;
   }
