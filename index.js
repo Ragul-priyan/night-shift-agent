@@ -28,6 +28,16 @@ function logStep(stepName, details) {
   console.log(logMessage.trim());
 }
 
+function commitLogFile() {
+  try {
+    const logFile = path.join(RUNS_DIR, `run-${new Date().toISOString().slice(0, 10)}.log`);
+    if (fs.existsSync(logFile)) {
+      execSync(`git add "${logFile}"`, { stdio: 'ignore' });
+      execSync(`git commit -m "Update run log"`, { stdio: 'ignore' });
+    }
+  } catch {}
+}
+
 function getGitHubToken() {
   let token = process.env.GITHUB_TOKEN;
   if (!token || token === 'your_github_token_here') {
@@ -96,7 +106,7 @@ async function createSampleIssues() {
 
 const fetchIssuesTool = tool({
   name: 'fetchNewGitHubIssues',
-  description: 'Fetch new unassigned GitHub issues for triaging from Ragul-priyan/night-shift-agent',
+  description: 'Fetch open GitHub issues for triaging from Ragul-priyan/night-shift-agent',
   async execute() {
     logStep('fetchNewGitHubIssues', { repository: 'Ragul-priyan/night-shift-agent', status: 'fetching' });
     const token = getGitHubToken();
@@ -452,96 +462,104 @@ function loadCheckpoint() {
       logStep('loadCheckpoint', { error: e.message });
     }
   }
-  return { step: 'init', triagedIssues: [] };
+  return { step: 'init', triagedIssues: [], roundsCompleted: 0, totalRounds: 1 };
+}
+
+async function runRound(roundIndex, totalRounds) {
+  logStep('roundStart', { round: roundIndex + 1, totalRounds });
+  await createSampleIssues();
+
+  const issues = await fetchIssuesTool.execute();
+  const triagedIssues = [];
+  const processedIssues = [];
+
+  for (const issue of issues) {
+    const isAlreadyLabeled = issue.labels && issue.labels.length > 0;
+    
+    const duplicateOf = detectDuplicate(issue, processedIssues);
+    if (duplicateOf) {
+      logStep('duplicateDetected', { issueId: issue.id, duplicateOf });
+      const commentText = `This issue appears to be a duplicate of #${duplicateOf}.`;
+      await postCommentTool.execute({ issueId: issue.id, comment: commentText });
+    }
+
+    let label = 'question';
+    let reasoning = 'General inquiry';
+    const text = (issue.title + ' ' + (issue.body || '')).toLowerCase();
+    if (text.includes('crash') || text.includes('error') || text.includes('bug') || text.includes('blank') || text.includes('wrong') || text.includes('not working') || text.includes('save aagala') || text.includes('closes') || text.includes('repeats')) {
+      label = 'bug';
+      reasoning = 'Mentions error, crash, malfunction, or data bug';
+    } else if (text.includes('add') || text.includes('support') || text.includes('feature') || text.includes('share') || text.includes('export')) {
+      label = 'feature';
+      reasoning = 'Requests new capability, export, or support feature';
+    } else {
+      label = 'question';
+      reasoning = 'How-to or general inquiry';
+    }
+
+    const { priority, reason: priorityReason } = getPriorityAndReason(issue, label);
+
+    if (!isAlreadyLabeled) {
+      await labelIssueTool.execute({ issueId: issue.id, label, priority, reasoning });
+    }
+
+    let prCreated = false;
+    let humanCommented = false;
+
+    if (label === 'bug' && !isAlreadyLabeled) {
+      if (isSimpleLowRiskBug(issue)) {
+        logStep('attemptingFixPR', { issueId: issue.id, title: issue.title });
+        prCreated = await handleSimpleBugFix(issue);
+      } else {
+        logStep('riskyOrUnclearBug', { issueId: issue.id, title: issue.title });
+        await postCommentTool.execute({
+          issueId: issue.id,
+          comment: `Hello! This bug appears to be complex, risky, or unclear, so it requires human review and intervention rather than an automated patch.`
+        });
+        humanCommented = true;
+      }
+    }
+
+    triagedIssues.push({
+      id: issue.id,
+      title: issue.title,
+      label,
+      priority,
+      priorityReason,
+      duplicateOf,
+      reasoning,
+      prCreated,
+      humanCommented
+    });
+    processedIssues.push(issue);
+  }
+
+  commitLogFile();
+  return triagedIssues;
 }
 
 async function main() {
-  logStep('workflowStart', { message: 'Omega Agent Team Triage workflow starting' });
+  let hours = 0;
+  const args = process.argv.slice(2);
+  const hoursIndex = args.indexOf('--hours');
+  if (hoursIndex !== -1 && args[hoursIndex + 1]) {
+    hours = Number.parseFloat(args[hoursIndex + 1]) || 0;
+  }
 
-  await createSampleIssues();
+  logStep('workflowStart', { message: 'Omega Agent Team Triage workflow starting', hours });
 
-  const memoryStore = new FileMemoryStore(path.join(CHECKPOINT_DIR, 'memory.json'));
-
-  let state = loadCheckpoint();
-  state.step = 'triaging';
-
-  if (state.step === 'init' || state.step === 'triaging') {
+  if (hours <= 0) {
+    // Single-pass mode (backward compatible)
+    let state = loadCheckpoint();
     state.step = 'triaging';
-    logStep('triagerAgentStart', { message: 'Issue Triager Agent processing issues' });
-
-    const issues = await fetchIssuesTool.execute();
-    const triagedIssues = [];
-    const processedIssues = [];
-
-    for (const issue of issues) {
-      const duplicateOf = detectDuplicate(issue, processedIssues);
-      if (duplicateOf) {
-        logStep('duplicateDetected', { issueId: issue.id, duplicateOf });
-        const commentText = `This issue appears to be a duplicate of #${duplicateOf}.`;
-        await postCommentTool.execute({ issueId: issue.id, comment: commentText });
-      }
-
-      let label = 'question';
-      let reasoning = 'General inquiry';
-      const text = (issue.title + ' ' + (issue.body || '')).toLowerCase();
-      if (text.includes('crash') || text.includes('error') || text.includes('bug') || text.includes('blank') || text.includes('wrong') || text.includes('not working') || text.includes('save aagala') || text.includes('closes') || text.includes('repeats')) {
-        label = 'bug';
-        reasoning = 'Mentions error, crash, malfunction, or data bug';
-      } else if (text.includes('add') || text.includes('support') || text.includes('feature') || text.includes('share') || text.includes('export')) {
-        label = 'feature';
-        reasoning = 'Requests new capability, export, or support feature';
-      } else {
-        label = 'question';
-        reasoning = 'How-to or general inquiry';
-      }
-
-      const { priority, reason: priorityReason } = getPriorityAndReason(issue, label);
-
-      await labelIssueTool.execute({ issueId: issue.id, label, priority, reasoning });
-
-      let prCreated = false;
-      let humanCommented = false;
-
-      if (label === 'bug') {
-        if (isSimpleLowRiskBug(issue)) {
-          logStep('attemptingFixPR', { issueId: issue.id, title: issue.title });
-          prCreated = await handleSimpleBugFix(issue);
-        } else {
-          logStep('riskyOrUnclearBug', { issueId: issue.id, title: issue.title });
-          await postCommentTool.execute({
-            issueId: issue.id,
-            comment: `Hello! This bug appears to be complex, risky, or unclear, so it requires human review and intervention rather than an automated patch.`
-          });
-          humanCommented = true;
-        }
-      }
-
-      const triagedItem = {
-        id: issue.id,
-        title: issue.title,
-        label,
-        priority,
-        priorityReason,
-        duplicateOf,
-        reasoning,
-        prCreated,
-        humanCommented
-      };
-      triagedIssues.push(triagedItem);
-      processedIssues.push(issue);
-    }
-
+    const triagedIssues = await runRound(0, 1);
     state.triagedIssues = triagedIssues;
     state.step = 'reporting';
     await saveCheckpoint(state);
-  }
 
-  if (state.step === 'reporting' || state.step === 'completed') {
-    logStep('reportWriterAgentStart', { message: 'Morning Report Writer Agent compiling report' });
-
-    const summary = `Successfully triaged ${state.triagedIssues.length} GitHub issues with duplicate detection, priority scoring, automated PR creation for simple bugs, and cost accounting.`;
+    const summary = `Successfully triaged ${triagedIssues.length} GitHub issues with duplicate detection, priority scoring, automated PR creation for simple bugs, and cost accounting.`;
     const reportResult = await writeMorningReportTool.execute({
-      triagedIssues: state.triagedIssues,
+      triagedIssues,
       summary,
       apiCalls: apiCallCount
     });
@@ -555,10 +573,63 @@ async function main() {
       console.log(reportResult.reportContent);
       console.log('--- END OF REPORT ---\n');
     }
+    logStep('workflowCompleted', { finalState: state });
+    console.log('Omega Triage workflow completed successfully!');
+    return;
+  }
+
+  // Long-running mode: runs for specified hours, sleeping 30 minutes between rounds
+  const totalRounds = Math.max(1, Math.floor((hours * 60) / 30));
+  let state = loadCheckpoint();
+  let startRound = state.roundsCompleted || 0;
+  let allTriagedIssues = state.triagedIssues || [];
+
+  for (let r = startRound; r < totalRounds; r++) {
+    let success = false;
+    while (!success) {
+      try {
+        logStep('roundExecution', { round: r + 1, totalRounds });
+        const roundIssues = await runRound(r, totalRounds);
+        allTriagedIssues = roundIssues;
+        state.roundsCompleted = r + 1;
+        state.triagedIssues = allTriagedIssues;
+        await saveCheckpoint(state);
+        success = true;
+      } catch (err) {
+        logStep('roundError', { round: r + 1, error: err.message });
+        console.error(`Round ${r + 1} threw an error: ${err.message}. Retrying in 60 seconds...`);
+        await new Promise(resolve => setTimeout(resolve, 60000));
+      }
+    }
+
+    if (r < totalRounds - 1) {
+      logStep('sleeping', { durationMinutes: 30 });
+      console.log(`Round ${r + 1} completed. Sleeping for 30 minutes before next round...`);
+      await new Promise(resolve => setTimeout(resolve, 30 * 60 * 1000));
+    }
+  }
+
+  // After final round, write morning report and exit cleanly
+  logStep('reportWriterAgentStart', { message: 'Morning Report Writer Agent compiling report' });
+  const summary = `Successfully completed long-running triage (${hours} hours, ${totalRounds} rounds) with duplicate detection, priority scoring, automated PR creation for simple bugs, and cost accounting.`;
+  const reportResult = await writeMorningReportTool.execute({
+    triagedIssues: allTriagedIssues,
+    summary,
+    apiCalls: apiCallCount
+  });
+
+  state.step = 'completed';
+  state.reportPath = reportResult.reportPath;
+  await saveCheckpoint(state);
+
+  if (reportResult.reportContent) {
+    console.log('\n--- MORNING REPORT ---');
+    console.log(reportResult.reportContent);
+    console.log('--- END OF REPORT ---\n');
   }
 
   logStep('workflowCompleted', { finalState: state });
-  console.log('Omega Triage workflow completed successfully!');
+  console.log('Long-running Omega Triage workflow completed successfully!');
 }
 
 import { fileURLToPath } from 'node:url';
