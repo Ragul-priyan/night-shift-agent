@@ -38,3 +38,39 @@
 [2026-12-17T20:05:32.504Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
 [2026-12-17T20:05:32.508Z] [STEP: saveCheckpoint] {"state":"completed"}
 [2026-12-17T20:05:32.509Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[{"id":101,"title":"App crashes with TypeError when parsing null config","label":"bug","reasoning":"Mentions crash or error"},{"id":102,"title":"Add support for custom SQLite backends in memory store","label":"feature","reasoning":"Requests new capability or support"},{"id":103,"title":"How do I configure workflow step retry limits?","label":"bug","reasoning":"Mentions crash or error"}],"reportPath":"runs\\morning-report-2026-12-17.md"}}
+[2026-12-17T20:31:21.080Z] [STEP: workflowStart] {"message":"Omega Agent Team Triage workflow starting"}
+[2026-12-17T20:31:21.106Z] [STEP: loadCheckpoint] {"found":true,"step":"completed"}
+[2026-12-17T20:31:21.109Z] [STEP: triagerAgentStart] {"message":"Issue Triager Agent processing issues"}
+[2026-12-17T20:31:21.111Z] [STEP: fetchNewGitHubIssues] {"repository":"Ragul-priyan/night-shift-agent","status":"fetching"}
+[2026-12-17T20:31:22.621Z] [STEP: fetchNewGitHubIssues] {"repository":"Ragul-priyan/night-shift-agent","count":0}
+[2026-12-17T20:31:22.626Z] [STEP: saveCheckpoint] {"state":"reporting"}
+[2026-12-17T20:31:22.628Z] [STEP: reportWriterAgentStart] {"message":"Morning Report Writer Agent compiling report"}
+[2026-12-17T20:31:22.630Z] [STEP: writeMorningReport] {"triagedCount":0}
+[2026-12-17T20:31:22.634Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T20:31:22.637Z] [STEP: saveCheckpoint] {"state":"completed"}
+[2026-12-17T20:31:22.639Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[],"reportPath":"runs\\morning-report-2026-12-17.md"}}
+[2026-12-17T20:54:48.748Z] [STEP: workflowStart] {"message":"Omega Agent Team Triage workflow starting"}
+[2026-12-17T20:54:54.824Z] [STEP: loadCheckpoint] {"found":true,"step":"completed"}
+[2026-12-17T20:54:54.827Z] [STEP: triagerAgentStart] {"message":"Issue Triager Agent processing issues"}
+[2026-12-17T20:54:54.829Z] [STEP: fetchNewGitHubIssues] {"repository":"Ragul-priyan/night-shift-agent","status":"fetching"}
+[2026-12-17T20:54:55.420Z] [STEP: fetchNewGitHubIssues] {"repository":"Ragul-priyan/night-shift-agent","count":0}
+[2026-12-17T20:54:55.428Z] [STEP: saveCheckpoint] {"state":"reporting"}
+[2026-12-17T20:54:55.430Z] [STEP: reportWriterAgentStart] {"message":"Morning Report Writer Agent compiling report"}
+[2026-12-17T20:54:55.432Z] [STEP: writeMorningReport] {"triagedCount":0}
+[2026-12-17T20:54:55.437Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T20:54:55.442Z] [STEP: saveCheckpoint] {"state":"completed"}
+[2026-12-17T20:54:55.445Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[],"reportPath":"runs\\morning-report-2026-12-17.md"}}
+[2026-12-17T21:00:32.134Z] [STEP: workflowStart] {"message":"Omega Agent Team Triage workflow starting"}
+[2026-12-17T21:00:36.579Z] [STEP: loadCheckpoint] {"found":true,"step":"completed"}
+[2026-12-17T21:00:36.580Z] [STEP: triagerAgentStart] {"message":"Issue Triager Agent processing issues"}
+[2026-12-17T21:00:36.582Z] [STEP: fetchNewGitHubIssues] {"repository":"Ragul-priyan/night-shift-agent","status":"fetching"}
+[2026-12-17T21:00:36.584Z] [STEP: fetchNewGitHubIssues] {"repository":"Ragul-priyan/night-shift-agent","count":3}
+[2026-12-17T21:00:36.587Z] [STEP: labelGitHubIssue] {"issueId":1,"label":"bug","reasoning":"Mentions crash or error"}
+[2026-12-17T21:00:36.588Z] [STEP: labelGitHubIssue] {"issueId":2,"label":"question","reasoning":"How-to or general question"}
+[2026-12-17T21:00:36.589Z] [STEP: labelGitHubIssue] {"issueId":3,"label":"feature","reasoning":"Requests new capability or support"}
+[2026-12-17T21:00:36.593Z] [STEP: saveCheckpoint] {"state":"reporting"}
+[2026-12-17T21:00:36.594Z] [STEP: reportWriterAgentStart] {"message":"Morning Report Writer Agent compiling report"}
+[2026-12-17T21:00:36.595Z] [STEP: writeMorningReport] {"triagedCount":3}
+[2026-12-17T21:00:36.597Z] [STEP: writeMorningReport] {"reportPath":"runs\\morning-report-2026-12-17.md"}
+[2026-12-17T21:00:36.599Z] [STEP: saveCheckpoint] {"state":"completed"}
+[2026-12-17T21:00:36.600Z] [STEP: workflowCompleted] {"finalState":{"step":"completed","triagedIssues":[{"id":1,"title":"App crashes when saving a bill","label":"bug","reasoning":"Mentions crash or error"},{"id":2,"title":"Login page shows blank screen","label":"question","reasoning":"How-to or general question"},{"id":3,"title":"Add dark mode support","label":"feature","reasoning":"Requests new capability or support"}],"reportPath":"runs\\morning-report-2026-12-17.md"}}

@@ -4,9 +4,9 @@
 Successfully triaged 3 new GitHub issues into bug, feature, and question categories. All operations executed with crash-safe checkpointing.
 
 ## Triaged Issues
-- **[BUG]** #101: App crashes with TypeError when parsing null config (Mentions crash or error)
-- **[FEATURE]** #102: Add support for custom SQLite backends in memory store (Requests new capability or support)
-- **[BUG]** #103: How do I configure workflow step retry limits? (Mentions crash or error)
+- **[BUG]** #1: App crashes when saving a bill (Mentions crash or error)
+- **[QUESTION]** #2: Login page shows blank screen (How-to or general question)
+- **[FEATURE]** #3: Add dark mode support (Requests new capability or support)
 
 ## Items Needing Human Attention
 - Review ambiguous classification items if any.

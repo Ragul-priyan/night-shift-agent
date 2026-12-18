@@ -28,14 +28,24 @@ function logStep(stepName, details) {
   console.log(logMessage.trim());
 }
 
-function commitLogFile() {
+function commitLogFile(roundNumber) {
   try {
     const logFile = path.join(RUNS_DIR, `run-${new Date().toISOString().slice(0, 10)}.log`);
     if (fs.existsSync(logFile)) {
+      const currentBranch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf8' }).trim();
+      if (currentBranch !== 'main') {
+        execSync('git checkout main', { stdio: 'ignore' });
+      }
       execSync(`git add "${logFile}"`, { stdio: 'ignore' });
-      execSync(`git commit -m "Update run log"`, { stdio: 'ignore' });
+      const status = execSync(`git status --porcelain "${logFile}"`, { encoding: 'utf8' }).trim();
+      if (status) {
+        execSync(`git commit -m "Update run log${roundNumber ? ` (round ${roundNumber})` : ''}"`, { stdio: 'ignore' });
+        logStep('commitLogFile', { logFile, round: roundNumber || 1, committed: true });
+      }
     }
-  } catch {}
+  } catch (err) {
+    logStep('commitLogFileError', { error: err.message });
+  }
 }
 
 function getGitHubToken() {
@@ -107,7 +117,8 @@ async function createSampleIssues() {
 const fetchIssuesTool = tool({
   name: 'fetchNewGitHubIssues',
   description: 'Fetch open GitHub issues for triaging from Ragul-priyan/night-shift-agent',
-  async execute() {
+  async execute(options = {}) {
+    const { throwOnError = false } = options || {};
     logStep('fetchNewGitHubIssues', { repository: 'Ragul-priyan/night-shift-agent', status: 'fetching' });
     const token = getGitHubToken();
     if (token) {
@@ -119,7 +130,13 @@ const fetchIssuesTool = tool({
             'User-Agent': 'Omega-Agent-Team',
           }
         });
-        if (res.ok) {
+        if (!res.ok) {
+          const errMsg = `GitHub API returned status ${res.status}`;
+          if (throwOnError) {
+            throw new Error(errMsg);
+          }
+          console.error('Error fetching real issues from GitHub API:', errMsg);
+        } else {
           const rawIssues = await res.json();
           const issues = rawIssues
             .filter(i => !i.pull_request)
@@ -134,6 +151,9 @@ const fetchIssuesTool = tool({
           return issues;
         }
       } catch (err) {
+        if (throwOnError) {
+          throw err;
+        }
         console.error('Error fetching real issues from GitHub API:', err.message);
       }
     }
@@ -465,17 +485,21 @@ function loadCheckpoint() {
   return { step: 'init', triagedIssues: [], roundsCompleted: 0, totalRounds: 1 };
 }
 
-async function runRound(roundIndex, totalRounds) {
+async function runRound(roundIndex, totalRounds, { throwOnError = false, onlyUnlabeled = false } = {}) {
   logStep('roundStart', { round: roundIndex + 1, totalRounds });
   await createSampleIssues();
 
-  const issues = await fetchIssuesTool.execute();
+  const issues = await fetchIssuesTool.execute({ throwOnError });
   const triagedIssues = [];
   const processedIssues = [];
 
   for (const issue of issues) {
-    const isAlreadyLabeled = issue.labels && issue.labels.length > 0;
-    
+    const isAlreadyLabeled = Array.isArray(issue.labels) && issue.labels.length > 0;
+    if (onlyUnlabeled && isAlreadyLabeled) {
+      processedIssues.push(issue);
+      continue;
+    }
+
     const duplicateOf = detectDuplicate(issue, processedIssues);
     if (duplicateOf) {
       logStep('duplicateDetected', { issueId: issue.id, duplicateOf });
@@ -534,7 +558,7 @@ async function runRound(roundIndex, totalRounds) {
     processedIssues.push(issue);
   }
 
-  commitLogFile();
+  commitLogFile(roundIndex + 1);
   return triagedIssues;
 }
 
@@ -581,31 +605,66 @@ async function main() {
   // Long-running mode: runs for specified hours, sleeping 30 minutes between rounds
   const totalRounds = Math.max(1, Math.floor((hours * 60) / 30));
   let state = loadCheckpoint();
-  let startRound = state.roundsCompleted || 0;
-  let allTriagedIssues = state.triagedIssues || [];
+  const isResuming =
+    state &&
+    state.mode === 'long-running' &&
+    state.totalRounds === totalRounds &&
+    state.step !== 'completed';
+
+  if (isResuming) {
+    apiCallCount = state.apiCallCount || 0;
+    logStep('longRunningResumed', {
+      roundsCompleted: state.roundsCompleted || 0,
+      totalRounds,
+      apiCallCount
+    });
+  } else {
+    apiCallCount = 0;
+    state = {
+      mode: 'long-running',
+      step: 'running',
+      hours,
+      totalRounds,
+      roundsCompleted: 0,
+      triagedIssues: [],
+      apiCallCount: 0
+    };
+    await saveCheckpoint(state);
+  }
+
+  const startRound = state.roundsCompleted || 0;
+  const triagedById = new Map((state.triagedIssues || []).map(item => [item.id, item]));
 
   for (let r = startRound; r < totalRounds; r++) {
     let success = false;
     while (!success) {
       try {
         logStep('roundExecution', { round: r + 1, totalRounds });
-        const roundIssues = await runRound(r, totalRounds);
-        allTriagedIssues = roundIssues;
+        const roundIssues = await runRound(r, totalRounds, { throwOnError: true, onlyUnlabeled: true });
+        for (const item of roundIssues) {
+          triagedById.set(item.id, item);
+        }
         state.roundsCompleted = r + 1;
-        state.triagedIssues = allTriagedIssues;
+        state.triagedIssues = Array.from(triagedById.values());
+        state.apiCallCount = apiCallCount;
+        state.step = r < totalRounds - 1 ? 'sleeping' : 'reporting';
         await saveCheckpoint(state);
         success = true;
       } catch (err) {
+        state.apiCallCount = apiCallCount;
         logStep('roundError', { round: r + 1, error: err.message });
         console.error(`Round ${r + 1} threw an error: ${err.message}. Retrying in 60 seconds...`);
+        await saveCheckpoint(state);
         await new Promise(resolve => setTimeout(resolve, 60000));
       }
     }
 
     if (r < totalRounds - 1) {
-      logStep('sleeping', { durationMinutes: 30 });
+      logStep('sleeping', { durationMinutes: 30, nextRound: r + 2 });
       console.log(`Round ${r + 1} completed. Sleeping for 30 minutes before next round...`);
       await new Promise(resolve => setTimeout(resolve, 30 * 60 * 1000));
+      state.step = 'running';
+      await saveCheckpoint(state);
     }
   }
 
@@ -613,7 +672,7 @@ async function main() {
   logStep('reportWriterAgentStart', { message: 'Morning Report Writer Agent compiling report' });
   const summary = `Successfully completed long-running triage (${hours} hours, ${totalRounds} rounds) with duplicate detection, priority scoring, automated PR creation for simple bugs, and cost accounting.`;
   const reportResult = await writeMorningReportTool.execute({
-    triagedIssues: allTriagedIssues,
+    triagedIssues: state.triagedIssues,
     summary,
     apiCalls: apiCallCount
   });
