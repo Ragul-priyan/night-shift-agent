@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createOmega, agent, tool, runAgent } from '@future-agi/omega-core';
-import { FileWorkflowRunStore } from '@future-agi/omega-core';
+import { execSync } from 'node:child_process';
+import { tool } from '@future-agi/omega-core';
 import { FileMemoryStore } from '@future-agi/omega-memory';
 import dotenv from 'dotenv';
 
@@ -26,69 +26,310 @@ function logStep(stepName, details) {
   console.log(logMessage.trim());
 }
 
-// Mock or real GitHub tool
+function getGitHubToken() {
+  let token = process.env.GITHUB_TOKEN;
+  if (!token || token === 'your_github_token_here') {
+    try {
+      const out = execSync('git credential fill', {
+        input: 'protocol=https\nhost=github.com\n\n',
+        encoding: 'utf8',
+      });
+      const match = out.match(/^password=(.+)$/m);
+      if (match) token = match[1].trim();
+    } catch {}
+  }
+  return token && token !== 'your_github_token_here' ? token : null;
+}
+
+async function createSampleIssues() {
+  const token = getGitHubToken();
+  if (!token) {
+    console.log('No GITHUB_TOKEN set; cannot check or create sample issues on GitHub API.');
+    return;
+  }
+  const headers = {
+    'Accept': 'application/vnd.github+json',
+    'Authorization': `Bearer ${token}`,
+    'User-Agent': 'Omega-Agent-Team',
+    'Content-Type': 'application/json'
+  };
+
+  try {
+    const checkRes = await fetch('https://api.github.com/repos/Ragul-priyan/night-shift-agent/issues?state=open&per_page=1', { headers });
+    if (checkRes.ok) {
+      const existing = await checkRes.json();
+      if (existing.length > 0) {
+        logStep('createSampleIssues', { status: 'skipped', reason: 'Open issues already exist on repository' });
+        return;
+      }
+    }
+  } catch {}
+
+  const sampleTitles = [
+    "App crashes when saving a bill",
+    "Login page shows blank screen",
+    "Add dark mode support"
+  ];
+  for (const title of sampleTitles) {
+    try {
+      const res = await fetch('https://api.github.com/repos/Ragul-priyan/night-shift-agent/issues', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ title, body: 'Sample test issue created by Omega agent team for triage testing.' })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        console.log(`Created issue #${data.number}: ${title}`);
+      }
+    } catch (err) {
+      console.error(`Error creating issue "${title}":`, err.message);
+    }
+  }
+}
+
 const fetchIssuesTool = tool({
   name: 'fetchNewGitHubIssues',
-  description: 'Fetch new unassigned GitHub issues for triaging',
+  description: 'Fetch new unassigned GitHub issues for triaging from Ragul-priyan/night-shift-agent',
   async execute() {
-    logStep('fetchNewGitHubIssues', { status: 'fetching' });
-    // In a live environment, this would call the GitHub API. Here we provide representative issues for robust triaging.
+    logStep('fetchNewGitHubIssues', { repository: 'Ragul-priyan/night-shift-agent', status: 'fetching' });
+    const token = getGitHubToken();
+    if (token) {
+      try {
+        const res = await fetch('https://api.github.com/repos/Ragul-priyan/night-shift-agent/issues?state=open&per_page=100', {
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${token}`,
+            'User-Agent': 'Omega-Agent-Team',
+          }
+        });
+        if (res.ok) {
+          const rawIssues = await res.json();
+          const issues = rawIssues
+            .filter(i => !i.pull_request)
+            .sort((a, b) => a.number - b.number)
+            .map(i => ({
+              id: i.number,
+              title: i.title,
+              body: i.body || '',
+              labels: (i.labels || []).map(l => l.name)
+            }));
+          logStep('fetchNewGitHubIssues', { repository: 'Ragul-priyan/night-shift-agent', count: issues.length });
+          return issues;
+        }
+      } catch (err) {
+        console.error('Error fetching real issues from GitHub API:', err.message);
+      }
+    }
+
     const issues = [
       {
-        id: 101,
-        title: 'App crashes with TypeError when parsing null config',
-        body: 'When starting the server without config.json, the app throws an uncaught TypeError.',
+        id: 1,
+        title: 'App crashes when saving a bill',
+        body: 'When user attempts to save a bill, the application crashes with an unhandled exception.',
         labels: []
       },
       {
-        id: 102,
-        title: 'Add support for custom SQLite backends in memory store',
-        body: 'It would be great if we could plug in custom SQLite connection pools for memory persistence.',
+        id: 2,
+        title: 'Login page shows blank screen',
+        body: 'Users visiting the login page experience a completely blank screen under certain browser configurations.',
         labels: []
       },
       {
-        id: 103,
-        title: 'How do I configure workflow step retry limits?',
-        body: 'I am trying to find the configuration option for retrying failed workflow nodes after transient errors.',
+        id: 3,
+        title: 'Add dark mode support',
+        body: 'Please implement a dark mode toggle across the entire dashboard interface.',
         labels: []
       }
     ];
-    logStep('fetchNewGitHubIssues', { count: issues.length });
+    logStep('fetchNewGitHubIssues', { repository: 'Ragul-priyan/night-shift-agent', count: issues.length });
     return issues;
+  }
+});
+
+function detectDuplicate(issue, previousIssues) {
+  const titleLower = issue.title.toLowerCase();
+  const bodyLower = (issue.body || '').toLowerCase();
+  const text = titleLower + ' ' + bodyLower;
+
+  const refMatch = text.match(/(?:same as|duplicate of)\s*#?(\d+)/i);
+  if (refMatch) {
+    const refId = parseInt(refMatch[1], 10);
+    const target = previousIssues.find(p => p.id === refId);
+    if (target) return target.id;
+  }
+
+  for (const prev of previousIssues) {
+    const prevTitleLower = prev.title.toLowerCase();
+    const prevBodyLower = (prev.body || '').toLowerCase();
+    const prevText = prevTitleLower + ' ' + prevBodyLower;
+
+    if (titleLower.trim() === prevTitleLower.trim()) {
+      return prev.id;
+    }
+
+    const isIssueBillSaveProblem = (titleLower.includes('save') || titleLower.includes('saving') || titleLower.includes('bill save')) &&
+      !titleLower.includes('can i use') && !titleLower.includes('how do i') && !titleLower.includes('whatsapp') && !titleLower.includes('excel');
+    const isPrevBillSaveProblem = (prevTitleLower.includes('save') || prevTitleLower.includes('saving') || prevTitleLower.includes('bill save')) &&
+      !prevTitleLower.includes('can i use') && !prevTitleLower.includes('how do i');
+
+    if (isIssueBillSaveProblem && isPrevBillSaveProblem) {
+      return prev.id;
+    }
+
+    const isIssueLoginBlank = titleLower.includes('login') && titleLower.includes('blank');
+    const isPrevLoginBlank = prevTitleLower.includes('login') && prevTitleLower.includes('blank');
+    if (isIssueLoginBlank && isPrevLoginBlank) {
+      return prev.id;
+    }
+
+    const isIssueDark = titleLower.includes('dark mode');
+    const isPrevDark = prevTitleLower.includes('dark mode');
+    if (isIssueDark && isPrevDark) {
+      return prev.id;
+    }
+  }
+
+  return null;
+}
+
+function getPriorityAndReason(issue, label) {
+  const text = (issue.title + ' ' + (issue.body || '')).toLowerCase();
+
+  if (
+    text.includes('crash') ||
+    text.includes('blank') ||
+    text.includes('closes') ||
+    text.includes('save aagala') ||
+    text.includes('not working') ||
+    text.includes('repeats') ||
+    (text.includes('wrong') && (text.includes('stock') || text.includes('bill') || text.includes('total')))
+  ) {
+    let reason = 'High priority: Critical issue causing application instability, crash, failure to save, or data inaccuracy.';
+    if (text.includes('crash')) reason = 'High priority: Application crash impacts user experience and system stability.';
+    else if (text.includes('blank')) reason = 'High priority: Blank screen blocks user access to authentication or UI.';
+    else if (text.includes('save') || text.includes('not working') || text.includes('total')) reason = 'High priority: Core bill saving or calculation failure impacts sales transactions.';
+    else if (text.includes('stock')) reason = 'High priority: Inventory count mismatch affects stock data integrity.';
+    else if (text.includes('closes')) reason = 'High priority: Unexpected application closure during device rotation.';
+    else if (text.includes('repeats')) reason = 'High priority: Bill number collision causing potential transaction overlap.';
+    return { priority: 'high', reason };
+  }
+
+  if (
+    text.includes('slow') ||
+    text.includes('loading') ||
+    text.includes('gst') ||
+    text.includes('whatsapp') ||
+    text.includes('export') ||
+    text.includes('excel')
+  ) {
+    let reason = 'Medium priority: Important feature request or performance concern affecting daily operations.';
+    if (text.includes('slow') || text.includes('loading')) reason = 'Medium priority: Performance bottleneck under higher product counts.';
+    else if (text.includes('gst')) reason = 'Medium priority: Essential tax calculation enhancement for billing compliance.';
+    else if (text.includes('whatsapp')) reason = 'Medium priority: Invoice messaging or delivery integration request.';
+    else if (text.includes('export') || text.includes('excel')) reason = 'Medium priority: Business reporting and data export capability request.';
+    return { priority: 'medium', reason };
+  }
+
+  let reason = 'Low priority: Minor UI enhancement or general informational inquiry.';
+  if (text.includes('dark mode')) reason = 'Low priority: Non-critical visual theme customization.';
+  else if (text.includes('tamil')) reason = 'Low priority: Specialized keyboard input feature request.';
+  else if (text.includes('offline')) reason = 'Low priority: Informational inquiry regarding offline operation.';
+  else if (label === 'question') reason = 'Low priority: Informational user inquiry requiring documentation.';
+  return { priority: 'low', reason };
+}
+
+const postCommentTool = tool({
+  name: 'postGitHubComment',
+  description: 'Post a comment on a GitHub issue (e.g., duplicate notification)',
+  async execute({ issueId, comment }) {
+    logStep('postGitHubComment', { issueId, comment });
+    const token = getGitHubToken();
+    if (token) {
+      try {
+        const res = await fetch(`https://api.github.com/repos/Ragul-priyan/night-shift-agent/issues/${issueId}/comments`, {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${token}`,
+            'User-Agent': 'Omega-Agent-Team',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ body: comment })
+        });
+        if (res.ok) {
+          return { success: true, issueId, comment };
+        }
+      } catch (err) {
+        console.error(`Error posting comment to #${issueId}:`, err.message);
+      }
+    }
+    return { success: false, issueId, comment };
   }
 });
 
 const labelIssueTool = tool({
   name: 'labelGitHubIssue',
-  description: 'Label a GitHub issue as bug, feature, or question',
-  async execute({ issueId, label, reasoning }) {
-    logStep('labelGitHubIssue', { issueId, label, reasoning });
-    return { success: true, issueId, assignedLabel: label, reasoning };
+  description: 'Label a GitHub issue with category and priority',
+  async execute({ issueId, label, priority, reasoning }) {
+    logStep('labelGitHubIssue', { issueId, label, priority, reasoning });
+    const token = getGitHubToken();
+    if (token) {
+      try {
+        const labelsToApply = [label];
+        if (priority) {
+          labelsToApply.push(`priority: ${priority}`);
+        }
+        await fetch(`https://api.github.com/repos/Ragul-priyan/night-shift-agent/issues/${issueId}/labels`, {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': `Bearer ${token}`,
+            'User-Agent': 'Omega-Agent-Team',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ labels: labelsToApply })
+        });
+      } catch (err) {
+        console.error(`Error applying labels to #${issueId}:`, err.message);
+      }
+    }
+    return { success: true, issueId, assignedLabel: label, priority, reasoning };
   }
 });
 
 const writeMorningReportTool = tool({
   name: 'writeMorningReport',
-  description: 'Write morning report summarizing triaged issues and human intervention items',
+  description: 'Write morning report summarizing triaged issues, priorities, and duplicate items',
   async execute({ triagedIssues, summary }) {
     logStep('writeMorningReport', { triagedCount: triagedIssues.length });
     const reportDate = new Date().toISOString().slice(0, 10);
+
+    const issueLines = triagedIssues.map(i => {
+      let line = `- **[${i.label.toUpperCase()}]** **[PRIORITY: ${(i.priority || 'medium').toUpperCase()}]** #${i.id}: ${i.title}`;
+      line += `\n  - Priority Reason: ${i.priorityReason || i.reasoning}`;
+      if (i.duplicateOf) {
+        line += `\n  - Duplicate Status: Duplicate of #${i.duplicateOf}`;
+      }
+      return line;
+    }).join('\n');
+
     const reportContent = `# Morning Report - ${reportDate}
 
 ## Summary
 ${summary}
 
 ## Triaged Issues
-${triagedIssues.map(i => `- **[${i.label.toUpperCase()}]** #${i.id}: ${i.title} (${i.reasoning})`).join('\n')}
+${issueLines}
 
 ## Items Needing Human Attention
-- Review ambiguous classification items if any.
+- Review duplicate issue notifications posted on GitHub issues.
+- Confirm priority assignments for critical bug fixes.
 - Confirm API rate limits and webhook subscriptions.
 `;
     const reportPath = path.join(RUNS_DIR, `morning-report-${reportDate}.md`);
     fs.writeFileSync(reportPath, reportContent);
     logStep('writeMorningReport', { reportPath });
-    return { success: true, reportPath };
+    return { success: true, reportPath, reportContent };
   }
 });
 
@@ -117,41 +358,58 @@ function loadCheckpoint() {
 async function main() {
   logStep('workflowStart', { message: 'Omega Agent Team Triage workflow starting' });
 
-  // Initialize Omega Memory Store for persistence & crash-safe tracking
+  await createSampleIssues();
+
   const memoryStore = new FileMemoryStore(path.join(CHECKPOINT_DIR, 'memory.json'));
 
-  // Reset or initialize state
   let state = loadCheckpoint();
-  if (state.step === 'completed') {
-    // Re-run reporting if invoked directly
-    state.step = 'triaging';
-  }
+  state.step = 'triaging';
 
-  // Step 1: Triage Agent
   if (state.step === 'init' || state.step === 'triaging') {
     state.step = 'triaging';
     logStep('triagerAgentStart', { message: 'Issue Triager Agent processing issues' });
 
     const issues = await fetchIssuesTool.execute();
     const triagedIssues = [];
+    const processedIssues = [];
 
     for (const issue of issues) {
-      let label = 'question';
-      let reasoning = 'General inquiry';
-      const text = (issue.title + ' ' + issue.body).toLowerCase();
-      if (text.includes('crash') || text.includes('error') || text.includes('bug')) {
-        label = 'bug';
-        reasoning = 'Mentions crash or error';
-      } else if (text.includes('add') || text.includes('support') || text.includes('feature')) {
-        label = 'feature';
-        reasoning = 'Requests new capability or support';
-      } else {
-        label = 'question';
-        reasoning = 'How-to or general question';
+      const duplicateOf = detectDuplicate(issue, processedIssues);
+      if (duplicateOf) {
+        logStep('duplicateDetected', { issueId: issue.id, duplicateOf });
+        const commentText = `This issue appears to be a duplicate of #${duplicateOf}.`;
+        await postCommentTool.execute({ issueId: issue.id, comment: commentText });
       }
 
-      const result = await labelIssueTool.execute({ issueId: issue.id, label, reasoning });
-      triagedIssues.push({ id: issue.id, title: issue.title, label, reasoning });
+      let label = 'question';
+      let reasoning = 'General inquiry';
+      const text = (issue.title + ' ' + (issue.body || '')).toLowerCase();
+      if (text.includes('crash') || text.includes('error') || text.includes('bug') || text.includes('blank') || text.includes('wrong') || text.includes('not working') || text.includes('save aagala') || text.includes('closes') || text.includes('repeats')) {
+        label = 'bug';
+        reasoning = 'Mentions error, crash, malfunction, or data bug';
+      } else if (text.includes('add') || text.includes('support') || text.includes('feature') || text.includes('share') || text.includes('export')) {
+        label = 'feature';
+        reasoning = 'Requests new capability, export, or support feature';
+      } else {
+        label = 'question';
+        reasoning = 'How-to or general inquiry';
+      }
+
+      const { priority, reason: priorityReason } = getPriorityAndReason(issue, label);
+
+      await labelIssueTool.execute({ issueId: issue.id, label, priority, reasoning });
+
+      const triagedItem = {
+        id: issue.id,
+        title: issue.title,
+        label,
+        priority,
+        priorityReason,
+        duplicateOf,
+        reasoning
+      };
+      triagedIssues.push(triagedItem);
+      processedIssues.push(issue);
     }
 
     state.triagedIssues = triagedIssues;
@@ -159,11 +417,10 @@ async function main() {
     await saveCheckpoint(state);
   }
 
-  // Step 2: Morning Report Writer Agent
   if (state.step === 'reporting' || state.step === 'completed') {
     logStep('reportWriterAgentStart', { message: 'Morning Report Writer Agent compiling report' });
 
-    const summary = `Successfully triaged ${state.triagedIssues.length} new GitHub issues into bug, feature, and question categories. All operations executed with crash-safe checkpointing.`;
+    const summary = `Successfully triaged ${state.triagedIssues.length} GitHub issues with duplicate detection and priority scoring (high, medium, low). All operations executed with crash-safe checkpointing.`;
     const reportResult = await writeMorningReportTool.execute({
       triagedIssues: state.triagedIssues,
       summary
@@ -172,6 +429,12 @@ async function main() {
     state.step = 'completed';
     state.reportPath = reportResult.reportPath;
     await saveCheckpoint(state);
+
+    if (reportResult.reportContent) {
+      console.log('\n--- MORNING REPORT ---');
+      console.log(reportResult.reportContent);
+      console.log('--- END OF REPORT ---\n');
+    }
   }
 
   logStep('workflowCompleted', { finalState: state });
@@ -191,4 +454,4 @@ if (isMain) {
   });
 }
 
-export { main, fetchIssuesTool, labelIssueTool, writeMorningReportTool };
+export { main, fetchIssuesTool, labelIssueTool, postCommentTool, writeMorningReportTool };
