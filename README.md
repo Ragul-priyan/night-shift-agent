@@ -2,6 +2,11 @@
 
 This project sets up a crash-safe multi-agent Omega team using `@future-agi/omega-core`, `@future-agi/omega-sdk`, and `@future-agi/omega-memory`.
 
+## Demo App & Seeded Issues
+
+- `shop.html` is a small, self-contained demo shop app (with a bill form, auto-calculated total, `localStorage` persistence, and a saved bills list) included so the triage agent has real code to work on.
+- The GitHub issues in this repository are seeded test data for exercising the triage agent.
+
 ## Architecture & Agents
 
 1. **Issue Triager Agent**: Fetches new GitHub issues, analyzes their title and body, and labels each as `bug`, `feature`, or `question`.
